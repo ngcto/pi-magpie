@@ -1,6 +1,6 @@
 # Magpie for Pi
 
-Fetch Magpie's live model catalog, preserve its native protocol metadata and legacy chat aliases, and keep a private last-good cache under `~/.cache/mausbot-magpie`. The extension checks the cache on startup and refreshes stale data every five minutes while a session is active. It does not set a default model or run a separate sync service.
+Fetch Magpie's live model catalog, preserve its native protocol metadata without adding bare compatibility aliases, and keep a private last-good cache under `~/.cache/mausbot-magpie`. The extension checks the cache on startup and refreshes stale data every five minutes while a session is active. It does not set a default model or run a separate sync service.
 
 ## Setup
 

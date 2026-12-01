@@ -18,7 +18,7 @@ test('deduplicates fetches, refreshes expired models, and keeps private last-goo
       assert.equal(opts.headers.Authorization, `Bearer ${key}`);
       assert.equal(opts.redirect, 'error');
       if (down) return new Response(null, { status: 503 });
-      if (url.endsWith('/models')) return Response.json({ data: [{ id: model, type: 'model' }] });
+      assert.equal(url, gateway + '/v1/magpie/agent-config');
       assert.equal(JSON.parse(opts.body).key_env, 'MAGPIE_API_KEY');
       return Response.json({ files: [{ path: '.dsh/settings.yaml', content: JSON.stringify({
         'llm-pi-ai': { providers: { magpie: {
@@ -32,21 +32,21 @@ test('deduplicates fetches, refreshes expired models, and keeps private last-goo
   const ids = routes => routes.magpie.models.map(m => m.id);
   const [a, b] = await Promise.all([catalog.get(), catalog.get()]);
   assert.equal(a, b);
-  assert.deepEqual(ids(a), ['owner/first', 'first']);
-  assert.equal(calls, 2);
+  assert.deepEqual(ids(a), ['owner/first']);
+  assert.equal(calls, 1);
   await createCatalog(options).get();
-  assert.equal(calls, 2);
+  assert.equal(calls, 1);
   time += TTL;
   model = 'second';
-  assert.deepEqual(ids(await catalog.get()), ['owner/second', 'second']);
-  assert.equal(calls, 4);
+  assert.deepEqual(ids(await catalog.get()), ['owner/second']);
+  assert.equal(calls, 2);
   const [file] = await readdir(dir);
   assert.equal((await stat(join(dir, file))).mode & 0o777, 0o600);
   assert.ok(!(await readFile(join(dir, file), 'utf8')).includes(key));
   poisoned = true;
-  assert.deepEqual(ids(await catalog.get({ force: true })), ['owner/second', 'second']);
+  assert.deepEqual(ids(await catalog.get({ force: true })), ['owner/second']);
   down = true;
   time += TTL;
-  assert.deepEqual(ids(await createCatalog(options).get()), ['owner/second', 'second']);
+  assert.deepEqual(ids(await createCatalog(options).get()), ['owner/second']);
   await assert.rejects(createCatalog({ ...options, key: 'other-key' }).get(), /no cached catalog/);
 });

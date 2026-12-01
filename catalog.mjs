@@ -60,7 +60,7 @@ export function createCatalog({
   let state, pending, retryAt = 0;
   const initial = readFile(path, 'utf8').then(text => {
     const disk = JSON.parse(text);
-    if (disk.version === 1 && Number.isFinite(disk.at) && disk.at <= now()) {
+    if (disk.version === 2 && Number.isFinite(disk.at) && disk.at <= now()) {
       state = { at: disk.at, routes: normalize(disk.routes, root) };
     }
   }).catch(() => {});
@@ -93,29 +93,13 @@ export function createCatalog({
 
   async function update() {
     try {
-      const [generated, live] = await Promise.all([
-        json('/v1/magpie/agent-config', {
-          agent: 'dsh', gateway: root, key_env: KEY, version: '0.2.2-rc.5',
-        }),
-        json('/v1/models'),
-      ]);
+      const generated = await json('/v1/magpie/agent-config', {
+        agent: 'dsh', gateway: root, key_env: KEY, version: '0.2.2-rc.5',
+      });
       const files = generated.files.filter(file => file.path === '.dsh/settings.yaml');
       if (files.length !== 1) throw new Error('Magpie did not return native dsh settings');
       const routes = normalize(parse(files[0].content)['llm-pi-ai'].providers, root);
-      const native = new Set(Object.values(routes).flatMap(route => route.models.map(m => m.id)));
-      const suffixes = new Set([...native].map(id => id.split('/').at(-1)));
-      const chat = routes.magpie ??= {
-        api: 'openai-completions', baseURL: root + '/v1', apiKeyEnv: KEY, displayName: 'Magpie', models: [],
-      };
-      for (const row of live.data) {
-        if (row.type !== 'model' || !suffixes.has(row.id) || native.has(row.id)) continue;
-        native.add(row.id);
-        chat.models.push({
-          id: row.id, name: row.display_name ?? row.id, input: ['text'],
-          contextWindow: row.context_window, maxTokens: row.max_output_tokens,
-        });
-      }
-      const snapshot = { version: 1, at: now(), routes: normalize(routes, root) };
+      const snapshot = { version: 2, at: now(), routes };
       const serialized = JSON.stringify(snapshot);
       if (serialized.includes(key)) throw new Error('Unexpected credential in catalog');
       state = snapshot;
